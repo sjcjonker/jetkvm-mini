@@ -1,0 +1,51 @@
+name: Personal Mini test build
+
+on:
+  push:
+    branches: ['test/20261218-combined']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-mini-test
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'sjcjonker/jetkvm-mini'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.1
+          cache: npm
+          cache-dependency-path: frontend/jetkvm-ui/package-lock.json
+      - run: npm ci
+        working-directory: frontend/jetkvm-ui
+        env:
+          HUSKY: 0
+      - name: Build unsigned development firmware without publishing
+        shell: bash
+        run: |
+          version="0.5.27-dev$(date -u +%Y%m%d%H%M)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          tools/release_r2.sh --version "$version" --dry-run
+      - name: Collect Ethernet test images
+        shell: bash
+        run: |
+          mkdir -p upload
+          cp "build-release-stage/$VERSION/skus/jetkvm-mini-ethernet/"jetkvm-mini*.bin* upload/
+          printf 'Version: %s\nCommit: %s\nWebRTC UDP ports: 49152-49159\nUnsigned personal test build; not an official release.\n' "$VERSION" "$GITHUB_SHA" > upload/build.txt
+          (cd upload && sha256sum -c <(for file in *.bin; do printf '%s  %s\n' "$(cat "$file.sha256")" "$file"; done))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jetkvm-mini-ethernet-test
+          path: upload/
+          retention-days: 7
+          if-no-files-found: error
