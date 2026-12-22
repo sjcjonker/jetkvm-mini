@@ -27,7 +27,7 @@ import { useCopyToClipboard } from "@components/useCopyToClipBoard";
 import usePhoneLayout from "@hooks/usePhoneLayout";
 import { m } from "@localizations/messages.js";
 
-export type AgentRole = "view" | "control" | "admin";
+export type AgentRole = "view" | "control" | "admin" | "certificate";
 export type AgentClientId = "claude-code" | "codex" | "other" | "api";
 
 export interface AgentAddress {
@@ -81,7 +81,7 @@ interface AgentClient {
   color?: string;
   instruction: string;
   status?: { waiting: string; connected: string };
-  fields: (deviceUrl: string, secret: string, serverName: string) => ConnectField[];
+  fields: (deviceUrl: string, secret: string, serverName: string, role?: AgentRole) => ConnectField[];
   note?: { text: string; linkText: string; href: string };
 }
 
@@ -141,9 +141,9 @@ const apiClient: AgentClient = {
   name: "API token",
   Icon: KeyIcon,
   instruction: "Send the token with each call. Run this example in your terminal.",
-  fields: (deviceUrl, secret) => [
+  fields: (deviceUrl, secret, _serverName, role) => [
     {
-      text: `export JETKVM_TOKEN=${secret}\ncurl ${deviceUrl}/api/rpc \\\n  -H "Authorization: Bearer $JETKVM_TOKEN" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"getDeviceID"}'`,
+      text: `export JETKVM_TOKEN=${secret}\ncurl ${deviceUrl}/api/rpc \\\n  -H "Authorization: Bearer $JETKVM_TOKEN" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"${role === "certificate" ? "getTLSState" : "getDeviceID"}"}'`,
     },
   ],
   note: {
@@ -216,12 +216,20 @@ const roles: {
     effect: "It works on the computer and manages this JetKVM.",
     allowed: 6,
   },
+  {
+    value: "certificate",
+    title: "Certificate",
+    Icon: KeyIcon,
+    effect: "Read TLS state and install a custom HTTPS certificate and key only.",
+    allowed: 0,
+  },
 ];
 
 const roleBadge: Record<AgentRole, string> = {
   view: "bg-surface-strong text-ink-muted",
   control: "bg-blue-700/10 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300",
   admin: "bg-red-600/10 text-red-700 dark:bg-red-400/15 dark:text-red-300",
+  certificate: "bg-surface-strong text-ink-muted",
 };
 
 const expiryOptions = [
@@ -595,7 +603,7 @@ function ConnectFlow({
         summary={selectedRole?.title}
       >
         <div className="space-y-2">
-          {roles.map(option => (
+          {roles.filter(option => kind === "api" || option.value !== "certificate").map(option => (
             <button
               key={option.value}
               type="button"
@@ -621,14 +629,16 @@ function ConnectFlow({
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-ink-muted">{option.effect}</p>
-                <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                  {capabilities.slice(0, option.allowed).map(capability => (
-                    <li key={capability} className="flex items-center gap-x-1 text-xs text-ink">
-                      <CheckIcon weight="bold" className="h-3 w-3 shrink-0 text-green-600" />
-                      {capability}
-                    </li>
-                  ))}
-                </ul>
+                {option.allowed > 0 && (
+                  <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                    {capabilities.slice(0, option.allowed).map(capability => (
+                      <li key={capability} className="flex items-center gap-x-1 text-xs text-ink">
+                        <CheckIcon weight="bold" className="h-3 w-3 shrink-0 text-green-600" />
+                        {capability}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
               <Radio checked={role === option.value} />
             </button>
@@ -727,7 +737,7 @@ function ConnectFlow({
                 </div>
               </div>
             )}
-            {client.fields(address.url, connection.secret, serverName).map((field, index) => (
+            {client.fields(address.url, connection.secret, serverName, role ?? undefined).map((field, index) => (
               <Snippet
                 key={field.label ?? index}
                 {...field}
@@ -736,7 +746,9 @@ function ConnectFlow({
             ))}
             {client.note && (
               <p className="text-xs text-ink-subtle">
-                {client.note.text}{" "}
+                {role === "certificate"
+                  ? "Use HTTPS with certificate verification. HTTP exposes the token and private key."
+                  : client.note.text}{" "}
                 <a
                   href={client.note.href}
                   target="_blank"
