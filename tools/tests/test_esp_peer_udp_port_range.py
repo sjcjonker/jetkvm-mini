@@ -3,6 +3,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import unittest
 
 root = Path(__file__).resolve().parents[2]
 source = (root / "third_party/esp_peer/src/transport/udp.c").read_text()
@@ -37,43 +38,44 @@ static void reset(unsigned available, int error) {
 int main(void) {
     struct sockaddr_in v4 = {.sin_family = AF_INET};
     struct sockaddr_in6 v6 = {.sin6_family = AF_INET6};
-#if CONFIG_WEBRTC_TRANSPORT_UDP_PORT_MIN > 0
     reset(49153, EADDRINUSE);
-    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port) == 0);
+    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port, 49152, 49154) == 0);
     assert(attempts == 2 && requested[0] == 49152 && requested[1] == 49153);
     reset(49154, EADDRINUSE);
-    assert(bind_udp_port(2, (struct sockaddr *)&v6, sizeof(v6), &v6.sin6_port) == 0);
+    assert(bind_udp_port(2, (struct sockaddr *)&v6, sizeof(v6), &v6.sin6_port, 49152, 49154) == 0);
     assert(attempts == 3 && requested[2] == 49154);
     v4.sin_port = 0;
     reset(0, EADDRINUSE);
-    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port) == -1);
+    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port, 49152, 49154) == -1);
     assert(attempts == 3 && requested[2] == 49154);
     v4.sin_port = 0;
     reset(0, EACCES);
-    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port) == -1);
+    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port, 49152, 49154) == -1);
     assert(attempts == 1 && errno == EACCES);
-#else
+    v4.sin_port = v6.sin6_port = 0;
     reset(0, EADDRINUSE);
-    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port) == 0);
+    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port, 0, 0) == 0);
     assert(attempts == 1 && requested[0] == 0);
-    assert(bind_udp_port(2, (struct sockaddr *)&v6, sizeof(v6), &v6.sin6_port) == 0);
+    assert(bind_udp_port(2, (struct sockaddr *)&v6, sizeof(v6), &v6.sin6_port, 0, 0) == 0);
     assert(attempts == 2 && requested[1] == 0);
-#endif
     v4.sin_port = htons(60000);
     reset(60000, EADDRINUSE);
-    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port) == 0);
+    assert(bind_udp_port(1, (struct sockaddr *)&v4, sizeof(v4), &v4.sin_port, 49152, 49154) == 0);
     assert(attempts == 1 && requested[0] == 60000);
     puts("local ICE UDP bind range: OK");
 }
 '''.replace("HELPER", helper)
 
-with tempfile.TemporaryDirectory() as directory:
-    c = Path(directory) / "test.c"
-    binary = Path(directory) / "test"
-    c.write_text(harness)
-    for minimum in (0, 49152):
-        subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
-                        f"-DCONFIG_WEBRTC_TRANSPORT_UDP_PORT_MIN={minimum}",
-                        "-DCONFIG_WEBRTC_TRANSPORT_UDP_PORT_MAX=49154",
-                        str(c), "-o", str(binary)], check=True)
-        subprocess.run([str(binary)], check=True)
+class LocalUdpPortRangeTest(unittest.TestCase):
+    def test_runtime_range(self):
+        with tempfile.TemporaryDirectory() as directory:
+            c = Path(directory) / "test.c"
+            binary = Path(directory) / "test"
+            c.write_text(harness)
+            subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                            str(c), "-o", str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

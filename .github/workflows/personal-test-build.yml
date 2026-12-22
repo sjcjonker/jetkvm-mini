@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p upload
           cp "build-release-stage/$VERSION/skus/jetkvm-mini-ethernet/"jetkvm-mini*.bin* upload/
-          printf 'Version: %s\nCommit: %s\nWebRTC UDP ports: 49152-49159\nUnsigned personal test build; not an official release.\n' "$VERSION" "$GITHUB_SHA" > upload/build.txt
+          printf 'Version: %s\nCommit: %s\nWebRTC UDP ports: runtime setting (automatic by default)\nUnsigned personal test build; not an official release.\n' "$VERSION" "$GITHUB_SHA" > upload/build.txt
           (cd upload && sha256sum -c <(for file in *.bin; do printf '%s  %s\n' "$(cat "$file.sha256")" "$file"; done))
       - uses: actions/upload-artifact@v4
         with:
