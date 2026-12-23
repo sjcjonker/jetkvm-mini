@@ -827,6 +827,12 @@ export default function AgentAccessSettings({
         </SettingsItem>
       </SettingsSection>
 
+      {enabled && addresses.length === 0 && (
+        <p className="text-sm text-ink-subtle">
+          Waiting for API addresses. Existing tokens can still be managed.
+        </p>
+      )}
+
       {enabled && tokens.length === 0 && !connecting && (
         <SettingsSection>
           <div className="flex flex-col items-center px-6! py-10! text-center">
@@ -844,12 +850,14 @@ export default function AgentAccessSettings({
                 size="SM"
                 theme="primary"
                 text="Connect an agent"
+                disabled={addresses.length === 0}
                 onClick={() => connect("agent")}
               />
               <Button
                 size="SM"
                 theme="light"
                 text="Create API token"
+                disabled={addresses.length === 0}
                 onClick={() => connect("api")}
               />
             </div>
@@ -912,6 +920,7 @@ export default function AgentAccessSettings({
                 size="SM"
                 theme="light"
                 text="Connect an agent"
+                disabled={addresses.length === 0}
                 LeadingIcon={PlusIcon}
                 fullWidth={isPhone}
                 textAlign="center"
@@ -921,6 +930,7 @@ export default function AgentAccessSettings({
                 size="SM"
                 theme="light"
                 text="Create API token"
+                disabled={addresses.length === 0}
                 LeadingIcon={PlusIcon}
                 fullWidth={isPhone}
                 textAlign="center"
@@ -931,7 +941,7 @@ export default function AgentAccessSettings({
         </SettingsSection>
       )}
 
-      {enabled && connecting && (
+      {enabled && connecting && addresses.length > 0 && (
         <ConnectFlow
           key={connecting}
           kind={connecting}

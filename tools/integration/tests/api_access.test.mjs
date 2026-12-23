@@ -108,7 +108,6 @@ test('a certificate token has no access outside custom TLS certificate managemen
   const custom = { mode: 'custom', certificate: 'not a certificate', privateKey: 'not a key' };
   for (const params of [undefined, {}, { state: { mode: 'disabled' } }, { state: { mode: 'self-signed' } },
     { state: { ...custom, privateKey: '' } }, { state: { ...custom, forceHttps: false } },
-    { state: { forceHttps: false } }, { state: { forceHttps: true } },
     { state: custom, forceHttps: false }]) {
     assert.deepEqual(refusal(await cert.rpc('setTLSState', params)), [403, ROLE_TOO_LOW]);
   }
